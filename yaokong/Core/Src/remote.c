@@ -44,6 +44,7 @@ static uint16_t global_key;
 static uint16_t global_key_raw;
 static uint8_t global_key_hold;
 static uint8_t ctrl_last = 0;
+static uint32_t ctrl_ms  = 0;
 
 static int8_t joystick_map(uint16_t raw, uint16_t middle,
   uint16_t span_negative,uint16_t span_positive)
@@ -136,7 +137,7 @@ static void key_update(void)
     global_key_hold = 0;
   }
 
-  if (global_key_hold >= 2)
+  if (global_key_hold >= 3)
   {
     global_key = raw;
   }
@@ -191,9 +192,10 @@ void remote_poll(uint32_t now)
       ctrl_now = 0;
     }
 
-    if ((ctrl_now == 1) && (ctrl_last == 0))
+    if ((ctrl_now == 1) && (ctrl_last == 0) && ((now - ctrl_ms) >= 150u))
     {
       ctrl_pulse = 1;
+      ctrl_ms = now;
     }
     else
     {

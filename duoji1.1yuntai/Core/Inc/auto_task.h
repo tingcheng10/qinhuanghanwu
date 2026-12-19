@@ -19,6 +19,9 @@ typedef enum {
     AUTO_DONE,
 }AutoState;
 
+
+
+
 #include"main.h"
 
 

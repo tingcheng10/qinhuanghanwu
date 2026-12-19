@@ -16,15 +16,15 @@
 
 /*速度*/
 #define AUTO_SELECT_SPEED_W 2.5f //开局十字路口选路速度
-#define AUTO_FAST_SPEED 0.22f    //正常循迹走直线的速度
-#define AUTO_LINE_SPEED 0.12f    //循迹走稍微弯一点的线的速度
+#define AUTO_FAST_SPEED 0.23f    //正常循迹走直线的速度
+#define AUTO_LINE_SPEED 0.13f    //循迹走稍微弯一点的线的速度
 #define AUTO_CURVE_SPEED 0.08f   //弯道速度
 #define AUTO_CIRCLE_SPEED 0.20f  //在圆环里的速度
 #define AUTO_TUNNEL_SPEED 0.28f  //冲隧道时的速度可以大一点
-#define AUTO_DASH_SPEED   0.30f  //最后冲刺
+#define AUTO_DASH_SPEED   0.33f  //最后冲刺
 
 /*PID*/
-#define KP 0.075f
+#define KP 0.074f
 #define KI 0.00f
 #define KD 0.008f
 #define MAX_OUT  4.0f
@@ -50,6 +50,8 @@ static AutoState auto_state=AUTO_WAIT_ROUTE;
 static uint8_t target_route;
 static uint32_t state_start_time = 0;
 static uint8_t green_cnt = 0;
+static uint8_t red_cnt = 0;
+static uint8_t seen_red = 0;
 
 typedef enum {
     TRACK_NORMAL=0,
@@ -63,6 +65,8 @@ static void Auto_setstate(AutoState auto_state_next) {
     chassis_yaw=0;
     state_start_time = HAL_GetTick();
     green_cnt = 0;
+    red_cnt = 0;
+    seen_red = 0;
 }
 static float Auto_AbsFloat(float f) {
     return (f>0)?f:-f;
@@ -91,6 +95,29 @@ static void Auto_Track(const uint8_t s[5], AUTO_TRACK mode, float max_vx) {
     if (vx>max_vx) {vx=max_vx;}
     wz=PID_Calc(&line_pid,0.0f, (float)e);
     Chassis_SetSpeed(vx,0.0f,wz);
+}
+
+static void Auto_TrackFast(const uint8_t s[5], float max_vx) {
+    int8_t e = Line_GetError(s);
+    int8_t abs_e = (e > 0) ? e : -e;
+    float vx = 0.0f;
+    float wz = 0.0f;
+
+    if (abs_e == 0) {
+        vx = max_vx;
+    } else if (abs_e < 50) {
+        vx = max_vx * 0.85f;
+    } else if (abs_e < 100) {
+        vx = AUTO_LINE_SPEED;
+    } else {
+        vx = 0.0f;
+    }
+
+    if (vx > max_vx) {
+        vx = max_vx;
+    }
+    wz = PID_Calc(&line_pid, 0.0f, (float)e);
+    Chassis_SetSpeed(vx, 0.0f, wz);
 }
 
 static void Auto_TrackCircle(const uint8_t s[5], AUTO_TRACK mode) {            //为圆环单独写的一套pid使其可以自然顺滑
@@ -257,20 +284,41 @@ void Auto_Update(void) {
                 Line_Reset();
                 Auto_setstate(AUTO_CROSS_TUNNEL);
             } else if (HAL_GetTick() - state_start_time >= 200) {
-                if (Vision_GetColor() == VISION_LIGHT_GREEN) {
-                    green_cnt++;
+                uint8_t color = Vision_GetColor();
+                if (!seen_red) {
+                    if (color == VISION_LIGHT_RED) {
+                        if (red_cnt < 255) {
+                            red_cnt++;
+                        }
+                        if (red_cnt >= 30) {
+                            seen_red = 1;
+                            green_cnt = 0;
+                        }
+                    } else {
+                        red_cnt = 0;
+                    }
+                    if (HAL_GetTick() - state_start_time >= 15000) {
+                        seen_red = 1;
+                        green_cnt = 0;
+                    }
                 } else {
-                    green_cnt = 0;
-                }
-                if (green_cnt >= 15) {
-                    PID_Reset(&line_pid);
-                    Line_Reset();
-                    Auto_setstate(AUTO_CROSS_TUNNEL);
+                    if (color == VISION_LIGHT_GREEN) {
+                        if (green_cnt < 255) {
+                            green_cnt++;
+                        }
+                    } else {
+                        green_cnt = 0;
+                    }
+                    if (green_cnt >= 15) {
+                        PID_Reset(&line_pid);
+                        Line_Reset();
+                        Auto_setstate(AUTO_CROSS_TUNNEL);
+                    }
                 }
             }
             break;
             case AUTO_CROSS_TUNNEL:
-            Auto_Track(s,TRACK_NORMAL,AUTO_TUNNEL_SPEED);
+            Auto_TrackFast(s,AUTO_TUNNEL_SPEED);
             if (chassis_dist >= TUNNEL_CROSS_DISTANCE) {
                 PID_Reset(&line_pid);
                 Line_Reset();
@@ -279,7 +327,9 @@ void Auto_Update(void) {
             break;
             case AUTO_LINE2_CORNER:
             Auto_Track(s,TRACK_NORMAL,AUTO_LINE_SPEED);
-            if (Auto_AbsFloat(chassis_yaw) >= 45.0f) {
+            if ((Auto_AbsFloat(chassis_yaw) >= 70.0f && (s[1] == LINE_BLACK || s[2] == LINE_BLACK || s[3] == LINE_BLACK)) ||
+                Auto_AbsFloat(chassis_yaw) >= 105.0f) {
+                PID_Reset(&line_pid);
                 Auto_setstate(AUTO_LINE2_DASH);
             }
             break;
@@ -289,7 +339,7 @@ void Auto_Update(void) {
                 Auto_setstate(AUTO_DONE);
             }else if (Line_CountBlack(s) ==0 ) {
                 Chassis_SetSpeed(AUTO_DASH_SPEED, 0.0f, 0.0f);
-            }else Auto_Track(s,TRACK_NORMAL,AUTO_LINE_SPEED);
+            }else Auto_TrackFast(s,AUTO_DASH_SPEED);
             break;
             case AUTO_DONE:
             Chassis_SetSpeed(0.0f,0.0f,0.0f);

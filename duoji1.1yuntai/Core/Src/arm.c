@@ -280,8 +280,8 @@ void rc_on_frame(const uint8_t *f)
   uint8_t cmd = f[2];
   uint8_t k=0;
 
-  int8_t s1 = (int8_t) f[4];
-  int8_t s2 = (int8_t) f[5];
+  int8_t s1 = (int8_t) f[4]/2;
+  int8_t s2 = (int8_t) f[5]/2;
   int8_t s3 = (int8_t) f[6];
   int8_t s4 = (int8_t) f[7];
 
