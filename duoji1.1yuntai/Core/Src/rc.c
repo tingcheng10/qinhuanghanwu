@@ -42,7 +42,7 @@ static void rc_feed(uint8_t b)
 {
   if (global_remote_frame_index == 0)
   {
-    if (b == 0xAA)
+    if (b == 0xFA)
     {
       global_remote_frame[global_remote_frame_index++] = b;
     }
@@ -51,12 +51,12 @@ static void rc_feed(uint8_t b)
 
   if (global_remote_frame_index == 1)
   {
-    if (b == 0xAA)
+    if (b == 0xFA)
     {
 
 
     }
-    else if (b == 0x55)
+    else if (b == 0x30)
     {
       global_remote_frame[global_remote_frame_index++] = b;
     }

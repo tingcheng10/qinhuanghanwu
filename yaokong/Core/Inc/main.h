@@ -35,7 +35,7 @@ extern "C" {
 
 #define JOYSTICK_DEADZONE 5
 
-#define SENDCYCLE 50u
+#define SEND_CYCLE 50u
 #define KEY_LEFT1   0u
 #define KEY_LEFT2   1u
 #define KEY_RIGHT1   2u
@@ -43,14 +43,14 @@ extern "C" {
 #define KEY_A    4u
 #define KEY_B    5u
 #define KEY_HOME 6u
-#define KEY_STOP 7u
+#define KEY_CTRL 7u
 #define VR1 8u
 #define VR2 9u
 #define K 1
 
 
 #define CMD_CONTROL        0x01
-#define CMD_STOP           0x02
+#define CMD_CTRL           0x02
 #define CMD_MIDST          0x03
 #define CMD_PARALLEL_UP    0x04
 #define CMD_PARALLEL_DOWN  0x05
@@ -60,10 +60,10 @@ extern "C" {
 #define RC_FRAME_LEN 12
 
 #define S3_V 20
-#define S4_V 20
-#define WZ_W 30
+#define S4_V 10
+#define WZ_W 50
 
-#define SPEED 40
+#define SPEED 80
 
 /* USER CODE END Includes */
 

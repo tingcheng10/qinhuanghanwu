@@ -12,6 +12,12 @@ typedef struct
   uint16_t      pin;
 } key_t;
 
+static uint16_t joystick_span_negative
+[JOYSTICK_NUM]={1640, 1840, 1941, 1869};
+
+static uint16_t joystick_span_positive
+[JOYSTICK_NUM]={1840, 1980, 2024, 1853};
+
 static uint16_t global_adc[JOYSTICK_NUM];
 
 static uint16_t global_middle[JOYSTICK_NUM];
@@ -37,17 +43,35 @@ static const key_t global_konstant_key[KEY_NUM] =
 static uint16_t global_key;
 static uint16_t global_key_raw;
 static uint8_t global_key_hold;
+static uint8_t ctrl_last = 0;
 
-static int8_t joystick_map(uint16_t raw, uint16_t middle)
+static int8_t joystick_map(uint16_t raw, uint16_t middle,
+  uint16_t span_negative,uint16_t span_positive)
 {
   int32_t d = (int32_t)raw - (int32_t)middle;
   int32_t v;
 
-  if (d >  2047) d =  2047;
-  if (d < -2048) d = -2048;
-
-  v = d * SPEED / 2048;
-
+  if (d >=  span_positive)
+  {
+    d =  span_positive;
+    v = d * SPEED / span_positive;
+  }
+  else if (d <= -span_negative)
+  {
+    d = -span_negative;
+    v = d * SPEED / span_negative;
+  }
+  else
+  {
+    if (d>=0)
+    {
+      v = d * SPEED / span_positive;
+    }
+    else
+    {
+      v = d * SPEED / span_negative;
+    }
+  }
   if (v >  SPEED) v =  SPEED;
   if (v < -SPEED) v = -SPEED;
 
@@ -140,10 +164,12 @@ void remote_poll(uint32_t now)
     key_update();
   }
 
-  if ((now - t_send) >= SENDCYCLE)
+  if ((now - t_send) >= SEND_CYCLE)
   {
     uint16_t i;
     uint8_t  cmd = CMD_CONTROL;
+    uint8_t  ctrl_now;
+    uint8_t  ctrl_pulse;
     int8_t   s3  = 0;
     int8_t   s4  = 0;
     int8_t   wz  = 0;
@@ -152,14 +178,33 @@ void remote_poll(uint32_t now)
 
     for (i = 0; i < JOYSTICK_NUM; i++)
     {
-      global_joysticks[i] = joystick_map(global_adc[i], global_middle[i]);
+      global_joysticks[i] = joystick_map(global_adc[i], global_middle[i],
+        joystick_span_negative[i],joystick_span_positive[i]);
     }
+
+    if (global_key & (1u << KEY_CTRL))
+    {
+      ctrl_now = 1;
+    }
+    else
+    {
+      ctrl_now = 0;
+    }
+
+    if ((ctrl_now == 1) && (ctrl_last == 0))
+    {
+      ctrl_pulse = 1;
+    }
+    else
+    {
+      ctrl_pulse = 0;
+    }
+    ctrl_last = ctrl_now;
 
     if (global_key & (1u << VR1))      { cmd = CMD_PARALLEL_UP; }
     if (global_key & (1u << VR2))      { cmd = CMD_PARALLEL_DOWN; }
     if (global_key & (1u << KEY_HOME)) { cmd = CMD_MIDST; }
-    if (global_key & (1u << KEY_STOP)) { cmd = CMD_STOP; }
-
+    if (ctrl_pulse==1){cmd = CMD_CTRL;}
 
     if (global_key & (1u << KEY_RIGHT1)) { s3 =  S3_V; }
     if (global_key & (1u << KEY_RIGHT2)) { s3 = -S3_V; }
@@ -171,8 +216,8 @@ void remote_poll(uint32_t now)
 
     rc_send(cmd,
             global_joysticks[3], global_joysticks[2], s3, s4,
-            (int8_t)(-global_joysticks[1]),
-            (int8_t)( global_joysticks[0]),
+            (int8_t)(-global_joysticks[0]),
+            (int8_t)( global_joysticks[1]),
             wz);
   }
 }

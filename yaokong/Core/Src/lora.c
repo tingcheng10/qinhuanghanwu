@@ -15,8 +15,8 @@ void rc_send(uint8_t cmd,int8_t s1, int8_t s2, int8_t s3, int8_t s4,
   uint8_t chk;
   uint8_t i;
 
-  b[0]  = 0xAA;
-  b[1]  = 0x55;
+  b[0]  = 0xFA;
+  b[1]  = 0x30;
   b[2]  = cmd;
   b[3]  = global_sequence++;
   b[4]  = (uint8_t)s1;

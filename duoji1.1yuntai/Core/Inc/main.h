@@ -51,9 +51,9 @@ extern "C" {
 
 #define ID1HOME 1500
 
-#define ID2HOME 1830
+#define ID2HOME 1850
 
-#define ID3HOME 1700
+#define ID3HOME 2050
 
 #define ID4HOME 1500
 
@@ -62,7 +62,6 @@ extern "C" {
 #define PARALLEL_SPEED 20
 
 #define PARALLEL_K (1.0f)
-
 #define OFF 0
 
 /* USER CODE END Includes */
@@ -82,6 +81,8 @@ extern "C" {
 
 /* USER CODE END EM */
 
+void HAL_TIM_MspPostInit(TIM_HandleTypeDef *htim);
+
 /* Exported functions prototypes ---------------------------------------------*/
 void Error_Handler(void);
 
@@ -92,6 +93,9 @@ void Error_Handler(void);
 /* Private defines -----------------------------------------------------------*/
 
 /* USER CODE BEGIN Private defines */
+extern UART_HandleTypeDef huart1;
+extern UART_HandleTypeDef huart3;
+extern UART_HandleTypeDef huart4;
 
 /* USER CODE END Private defines */
 

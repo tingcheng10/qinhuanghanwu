@@ -62,6 +62,10 @@ uint16_t servo_read(char *buf,
 
     {
       buf[n++] = (char) c;
+      if ((char)c == '!')
+      {
+        break;
+      }
     }
   }
   buf[n] = '\0';
