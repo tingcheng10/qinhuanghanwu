@@ -10,13 +10,14 @@
 
 /*总控*/
 #define AUTO_TOTAL_TIME 60000
-#define AUTO_SIDE  1
+#define AUTO_SIDE  -1  //1为蓝方 -1为红方
 #define AUTO_DEBUG  0 //1是调试 0是比赛
 #define AUTO_DEBUG_ROUTE  3 //调试路线
 
 /*速度*/
 #define AUTO_SELECT_SPEED_W 2.5f //开局十字路口选路速度
 #define AUTO_FAST_SPEED 0.23f    //正常循迹走直线的速度
+#define AUTO_ROUTE2_SPEED 0.19f  //2号线方波直道速度
 #define AUTO_LINE_SPEED 0.13f    //循迹走稍微弯一点的线的速度
 #define AUTO_CURVE_SPEED 0.08f   //弯道速度
 #define AUTO_CIRCLE_SPEED 0.20f  //在圆环里的速度
@@ -24,7 +25,7 @@
 #define AUTO_DASH_SPEED   0.33f  //最后冲刺
 
 /*PID*/
-#define KP 0.074f
+#define KP 0.075f
 #define KI 0.00f
 #define KD 0.008f
 #define MAX_OUT  4.0f
@@ -52,6 +53,7 @@ static uint32_t state_start_time = 0;
 static uint8_t green_cnt = 0;
 static uint8_t red_cnt = 0;
 static uint8_t seen_red = 0;
+static uint8_t route3_recover = 0;
 
 typedef enum {
     TRACK_NORMAL=0,
@@ -67,6 +69,7 @@ static void Auto_setstate(AutoState auto_state_next) {
     green_cnt = 0;
     red_cnt = 0;
     seen_red = 0;
+    route3_recover = 0;
 }
 static float Auto_AbsFloat(float f) {
     return (f>0)?f:-f;
@@ -212,10 +215,26 @@ void Auto_Update(void) {
             }
             break;
             case AUTO_ROUTE_RUN:
-            Auto_Track(s,TRACK_NORMAL,AUTO_FAST_SPEED);
-            if (chassis_dist >= 1.4f && Line_IsBothSides(s)) {
-
+            if (route3_recover) {
+                Chassis_SetSpeed(0.0f, 0.0f, AUTO_SELECT_SPEED_W * AUTO_SIDE);
+                if ((Auto_AbsFloat(chassis_yaw) >= 60.0f && s[2] == LINE_BLACK) ||
+                    Auto_AbsFloat(chassis_yaw) >= 150.0f ||
+                    (HAL_GetTick() - state_start_time >= 1500u)) {
+                    PID_Reset(&line_pid);
+                    Line_Reset();
+                    Auto_setstate(AUTO_MERGE_PASS);
+                }
+                break;
+            }
+            Auto_Track(s,TRACK_NORMAL,(target_route == 2) ? AUTO_ROUTE2_SPEED : AUTO_FAST_SPEED);
+            float merge_dist = (target_route == 3) ? 1.20f : 1.4f;
+            if (chassis_dist >= merge_dist && Line_IsBothSides(s)) {
                 Auto_setstate(AUTO_MERGE_PASS);
+            } else if (target_route == 3 && chassis_dist >= 0.90f && ((-chassis_yaw * (float)AUTO_SIDE) >= 185.0f)) {
+                route3_recover = 1;
+                chassis_yaw = 0;
+                state_start_time = HAL_GetTick();
+                Chassis_SetSpeed(0.0f, 0.0f, AUTO_SELECT_SPEED_W * AUTO_SIDE);
             }
             break;
 
@@ -226,7 +245,8 @@ void Auto_Update(void) {
                 Auto_Track(s,TRACK_LEFT,AUTO_LINE_SPEED);
             }else Auto_Track(s,TRACK_NORMAL,AUTO_LINE_SPEED);
             uint8_t black_cnt=Line_CountBlack(s);
-            if (chassis_dist >= 0.03f && !Line_IsBothSides(s) && black_cnt >= 1 && black_cnt <= 2) {
+            float pass_dist = (target_route == 3) ? 0.16f : 0.1f;
+            if (chassis_dist >= pass_dist && !Line_IsBothSides(s) && black_cnt >= 1 && black_cnt <= 2) {
                 Auto_setstate(AUTO_CIRCLE_LAP);
 
             }

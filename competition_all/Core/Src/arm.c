@@ -4,8 +4,17 @@
 #include "arm.h"
 #include "main.h"
 #include "servo.h"
-#include "auto_task.h"
 #include <stdio.h>
+#include "auto_task.h"
+#include "chassis_rc.h"
+#include <string.h>
+
+static uint32_t t_grip = 0;
+static uint16_t grip_last = 0;
+static uint8_t grip_same = 0;
+static uint8_t grip_blocked = 0;
+static uint8_t ctrl_last = 0;
+
 
 extern UART_HandleTypeDef huart1;
 
@@ -18,7 +27,7 @@ static int8_t   global_servo_speed[4] = {0};
 
 uint32_t global_remote_ms = 0;
 
-static uint8_t global_homing = 0;
+uint8_t global_homing = 0;
 
 static uint16_t global_home_step[4] = {0};
 
@@ -36,8 +45,8 @@ static const joint_t global_joint[JOYSTICK_NUM] =
   },
 
   {
-    2, 550,
-    1850, ID2HOME
+    2, 750,
+    2050, ID2HOME
   },
 
   {
@@ -46,12 +55,12 @@ static const joint_t global_joint[JOYSTICK_NUM] =
   },
 
   {
-    4, 1300,
+    4, 1200,
     1700, ID4HOME
   },
 };
 
-uint16_t j_clamp(uint8_t i, int32_t pwm)
+uint16_t joystick_clamp(uint8_t i, int32_t pwm)
 {
   if (pwm < (int32_t) global_joint[i].pwmmin)
   {
@@ -69,7 +78,8 @@ void gimbal_set_mode(void)
   if (GIMBAL_MODE == 1)
   {
     servo_send("#004PMOD1!");
-  } else
+  }
+  else
   {
     servo_send("#004PMOD2!");
   }
@@ -84,7 +94,8 @@ void gimbal_to(uint8_t id, float deg)
   if (GIMBAL_MODE == 1)
   {
     dir = 1;
-  } else
+  }
+  else
   {
     dir = -1;
   }
@@ -115,11 +126,6 @@ void servo_set_id(uint8_t old_id,
   HAL_Delay(100);
 }
 
-int __io_putchar(int ch)
-{
-  return ch;
-}
-
 void arm_sync(uint16_t time_ms)
 {
 static char cmd[96];
@@ -144,7 +150,7 @@ static char cmd[96];
     n += snprintf(cmd + n,
       sizeof cmd - (size_t) n, "#%03uP%04uT%04u!",
       (unsigned) global_joint[i].id,
-      (unsigned) j_clamp(i, (int32_t) global_position[i]),
+      (unsigned) joystick_clamp(i, (int32_t) global_position[i]),
       (unsigned) time_ms);
   }
   n += snprintf(cmd + n,
@@ -170,14 +176,60 @@ void arm_read_all(void)
   }
 }
 
+static uint8_t parse_prad(uint8_t id, const char *s, uint16_t *pos)
+{
+  char pfx[8];
+  const char *p = s;
+  uint32_t v;
+  uint8_t n;
+
+  snprintf(pfx, sizeof pfx, "#%03uP", (unsigned) id);
+
+  while ((p = strstr(p, pfx)) != NULL)
+  {
+    p += 5;
+    v = 0;
+    n = 0;
+    while (*p >= '0' && *p <= '9' && n < 4u)
+    {
+      v = v * 10u + (uint32_t)(*p - '0');
+      p++;
+      n++;
+    }
+    if (n >= 3u)
+    {
+      *pos = (uint16_t) v;
+      return 1;
+    }
+  }
+  return 0;
+}
+
+uint8_t servo_read_position(uint8_t id, uint16_t *pos)
+{
+  if (huart1.gState != HAL_UART_STATE_READY)
+  {
+    return 0;
+  }
+  char cmd[16];
+  char rsp[32];
+
+  snprintf(cmd, sizeof cmd, "#%03uPRAD!", (unsigned) id);
+  servo_ask(cmd, rsp, sizeof rsp, 30);
+
+  return parse_prad(id, rsp, pos);
+}
+
 void arm_start_home(void)
 {
   uint8_t i;
   uint16_t ticks = (uint16_t) (ARM_HOME_MS / 10);
   uint8_t any = 0;
 
-  if (ticks == 0) ticks = 1;
-
+  if (ticks == 0)
+  {
+    ticks = 1;
+  }
   for (i = 0; i < JOYSTICK_NUM; i++)
   {
     int32_t d;
@@ -197,7 +249,10 @@ void arm_start_home(void)
 
     s = (uint16_t) ((ad + ticks / 2) / ticks);
 
-    if (s == 0 && ad > 0) s = 1;
+    if (s == 0 && ad > 0)
+    {
+      s = 1;
+    }
     global_home_step[i] = s;
     if (ad > 0) any = 1;
   }
@@ -217,26 +272,36 @@ void arm_stop_speeds(void)
 }
 void rc_on_frame(const uint8_t *f)
 {
+  uint8_t ctrl_now=0;
   uint8_t cmd = f[2];
   uint8_t k=0;
 
-  int8_t s1 = (int8_t) f[4];
-  int8_t s2 = (int8_t) f[5];
+  int8_t s1 = (int8_t) f[4]/2;
+  int8_t s2 = (int8_t) f[5]/2;
   int8_t s3 = (int8_t) f[6];
   int8_t s4 = (int8_t) f[7];
 
   if (cmd == 0x02)
   {
-    Auto_ForceDone();
+    if (ctrl_last == 0)
+    {
+      Auto_ToggleMode();
+    }
     arm_stop_speeds();
     global_velocity_x      = 0;
     global_velocity_y      = 0;
     global_angular_velocity= 0;
     global_homing = OFF;
-  } else if (cmd == 0x03)
+    grip_blocked = 0;
+    grip_same = 0;
+    chassis_rc_reset();
+  }
+  else if (cmd == 0x03)
   {
     arm_stop_speeds();
     arm_start_home();
+    grip_blocked = 0;
+    grip_same = 0;
   }else if (cmd == 0x04||cmd == 0x05)
   {
     arm_stop_speeds();
@@ -280,6 +345,11 @@ void rc_on_frame(const uint8_t *f)
     global_velocity_y       = (int8_t)f[9];
     global_angular_velocity = (int8_t)f[10];
     global_homing = OFF;
+    if (global_servo_speed[3] > 0)
+    {
+      grip_blocked = 0;
+      grip_same = 0;
+    }
   }
   for (k=0;k<JOYSTICK_NUM;k++)
   {
@@ -294,6 +364,7 @@ void rc_on_frame(const uint8_t *f)
       global_servo_speed[k] = 0;
     }
   }
+  ctrl_last = (cmd == 0x02);
   global_remote_ms = HAL_GetTick();
 }
 
@@ -308,7 +379,7 @@ void arm_update(uint32_t now)
 
     t_ctrl = now;
 
-    if ((now - global_remote_ms) > 300u)
+    if ((now - global_remote_ms) > 600u)
     {
       arm_stop_speeds();
     }
@@ -349,11 +420,15 @@ void arm_update(uint32_t now)
         int32_t step;
         uint16_t p=0;
 
+        if ((i == 3u) && grip_blocked && (global_servo_speed[i] < 0))
+        {
+          global_servo_speed[i] = 0;
+        }
         global_step_remainder[i] += (int32_t) global_servo_speed[i] * 10;
         step = global_step_remainder[i] / 100;
         global_step_remainder[i] -= step * 100;
         total = (int32_t) global_position[i] + step;
-        p = (uint16_t) j_clamp(i, total);
+        p = (uint16_t) joystick_clamp(i, total);
         if ((int32_t) p != total)
         {
           global_servo_speed[i] = 0;
@@ -363,6 +438,46 @@ void arm_update(uint32_t now)
       }
     }
   }
+/*  if (!global_homing && (now - t_grip) >= 500u
+    && (global_servo_speed[3] < 0))
+  {
+    uint16_t p = 0;
+
+    t_grip = now;
+
+    if (servo_read_position(global_joint[3].id, &p)&& p >=global_joint[3].pwmmin  && p <= global_joint[3].pwmmax)
+    {
+      int32_t d = (int32_t) p - (int32_t) grip_last;
+      if (d < 0)
+      {
+        d = -d;
+      }
+      if (global_servo_speed[3] < 0)
+      {
+        if (d <= 5)
+        {
+          grip_same++;
+        }
+        else
+        {
+          grip_same = 0;
+        }
+      }
+      else
+      {
+        grip_same = 0;
+      }
+
+      grip_last = p;
+
+      if (grip_same >= 2u)
+      {
+        grip_blocked = 1;
+        global_position[3] = joystick_clamp(3, (int32_t) p);
+        global_step_remainder[3] = 0;
+      }
+    }
+  }*/
 
   if ((now - t_sync) >= SERVO_SYNC_MS)
   {
@@ -372,16 +487,17 @@ void arm_update(uint32_t now)
 }
 void arm_home(void)
   {
-    uint8_t i;
+  uint8_t i;
 
-    arm_read_all();
+  //arm_read_all();
 
-    for (i = 0; i < JOYSTICK_NUM; i++)
-    {
-      global_position[i] = global_joint[i].home;
-    }
-    arm_sync(2500);
-    HAL_Delay(2550);
-
-    arm_read_all();
+  for (i = 0; i < JOYSTICK_NUM; i++)
+  {
+    global_position[i] = global_joint[i].home;
   }
+  arm_sync(2500);
+  HAL_Delay(2550);
+
+    //arm_read_all();
+  }
+

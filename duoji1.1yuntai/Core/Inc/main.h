@@ -57,6 +57,8 @@ extern "C" {
 
 #define ID4HOME 1500
 
+#define ID4_BACKOFF 0
+
 #define JOYSTICK_NUM 4
 
 #define PARALLEL_SPEED 20

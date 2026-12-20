@@ -12,5 +12,7 @@
 #define WZ_SIGN   (-1.0f)
 
 void chassis_rc_update(uint32_t now);
+void Auto_ToggleMode(void);
+void chassis_rc_reset(void);
 
 #endif //DUOJI1_1YUNTAI_CHASSIS_RC_H

@@ -8,6 +8,9 @@
 #include <stdint.h>
 #include "main.h"
 
+extern uint8_t global_homing;
+uint8_t servo_read_position(uint8_t id, uint16_t *pos);
+
 typedef struct {
   uint8_t id;
   uint16_t pwmmin;
@@ -25,5 +28,6 @@ void     gimbal_set_mode(void);
 void     gimbal_to(uint8_t id, float deg);
 void     servo_set_id(uint8_t old_id, uint8_t new_id);
 void     arm_home(void);
+
 
 #endif //DUOJI1_1YUNTAI_ARM_H

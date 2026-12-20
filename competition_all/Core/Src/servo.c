@@ -37,10 +37,12 @@ void servo_send_dma(const char *s)
 void servo_flush(void)
 {
   uint8_t c;
+  uint16_t n = 0;
 
-  while (HAL_UART_Receive(&huart1, &c,
+  while ((n<128u)&&HAL_UART_Receive(&huart1, &c,
     1, 1) == HAL_OK)
   {
+    n++;
   }
   __HAL_UART_CLEAR_OREFLAG(&huart1);
 }
@@ -62,6 +64,10 @@ uint16_t servo_read(char *buf,
 
     {
       buf[n++] = (char) c;
+      if ((char)c == '!')
+      {
+        break;
+      }
     }
   }
   buf[n] = '\0';

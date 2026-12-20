@@ -9,6 +9,7 @@
 #define VISION_LIGHT_NONE 0
 #define VISION_LIGHT_RED 1
 #define VISION_LIGHT_GREEN 2
+#define VISION_LIGHT_YELLOW 3
 
 #include "main.h"
 

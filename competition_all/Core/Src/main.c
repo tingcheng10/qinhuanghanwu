@@ -24,7 +24,9 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
+#include <string.h>
 #include "chassic.h"
+#include "remote.pid.h"
 #include "motor.h"
 #include "encoder.h"
 #include "line.h"
@@ -56,6 +58,7 @@
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
+uint32_t time_auto = 0;
 
 /* USER CODE END PV */
 
@@ -110,32 +113,31 @@ int main(void)
   MX_TIM5_Init();
   MX_UART4_Init();
   /* USER CODE BEGIN 2 */
-  Vision_Init();
   Motor_Init();
   Encoder_Init();
   Chassis_Init();
-  Chassis_SetSpeed(0.0f, 0.0f, 0.0f);
-  rc_init();
-  HAL_Delay(100);
+  RemoteChassis_Init();
+  Vision_Init();
+  HAL_Delay(1000);
   arm_home();
-  Auto_Init();
+  rc_init();
+
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
-  uint32_t t_auto = HAL_GetTick();
   while (1)
   {
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-    uint32_t now = HAL_GetTick();
     rc_poll();
-    if (!Auto_IsDone())
+    uint32_t now = HAL_GetTick();
+    if (Auto_GetMode() == 1)
     {
-      if ((now - t_auto) >= 10u)
+      if ((now - time_auto) >= 10u)
       {
-        t_auto = now;
+        time_auto = now;
         Auto_Update();
       }
     }

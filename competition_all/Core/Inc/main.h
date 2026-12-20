@@ -32,22 +32,40 @@ extern "C" {
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #define GIMBAL_MODE 1
+
 #define GIMBAL_MIN_PWM 500
+
 #define GIMBAL_MAX_PWM 2500
+
 #define GIMBAL_PWM_PER_DEG (2000.0f/135.0f)
+
 #define RC_LEN 12
+
 #define RC_RX_SIZE 64
+
 #define ARM_HOME_MS 2000
+
 #define SERVO_SYNC_MS 25
+
 #define SERVO_MOVE_MS 40
+
 #define ID1HOME 1500
+
 #define ID2HOME 1850
-#define ID3HOME 1700
+
+#define ID3HOME 2050
+
 #define ID4HOME 1500
+
+#define ID4_BACKOFF 0
+
 #define JOYSTICK_NUM 4
+
 #define PARALLEL_SPEED 20
+
 #define PARALLEL_K (1.0f)
 #define OFF 0
+
 /* USER CODE END Includes */
 
 /* Exported types ------------------------------------------------------------*/
@@ -65,6 +83,8 @@ extern "C" {
 
 /* USER CODE END EM */
 
+void HAL_TIM_MspPostInit(TIM_HandleTypeDef *htim);
+
 /* Exported functions prototypes ---------------------------------------------*/
 void Error_Handler(void);
 
@@ -75,6 +95,9 @@ void Error_Handler(void);
 /* Private defines -----------------------------------------------------------*/
 
 /* USER CODE BEGIN Private defines */
+extern UART_HandleTypeDef huart1;
+extern UART_HandleTypeDef huart3;
+extern UART_HandleTypeDef huart4;
 
 /* USER CODE END Private defines */
 

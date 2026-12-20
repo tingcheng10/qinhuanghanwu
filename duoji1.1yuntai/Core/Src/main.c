@@ -137,10 +137,10 @@ int main(void)
   Encoder_Init();
   Chassis_Init();
   RemoteChassis_Init();
-  rc_init();
   Vision_Init();
   HAL_Delay(1000);
   arm_home();
+  rc_init();
 
   /* USER CODE END 2 */
 
@@ -152,21 +152,11 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-
-    uint32_t now = HAL_GetTick();
-
     rc_poll();
-    if (Auto_GetMode()==1)
+    uint32_t now = HAL_GetTick();
+    if (Auto_GetMode() == 1)
     {
-      if ((now - global_remote_ms) > 600u)
-        {
-          Auto_ToggleMode();
-        chassis_rc_reset();
-          arm_stop_speeds();
-
-        global_homing = OFF;
-        }
-      else if ((now - time_auto) >= 10u)
+      if ((now - time_auto) >= 10u)
       {
         time_auto = now;
         Auto_Update();
@@ -177,8 +167,7 @@ int main(void)
       arm_update(now);
       chassis_rc_update(now);
     }
-
-}
+  }
   /* USER CODE END 3 */
 }
 

@@ -14,10 +14,13 @@
 #define CHASSIS_PID_MAX_OUT      3600.0f
 #define CHASSIS_PID_MAX_INTEGRAL 12.0f
 
-extern float chassis_wheel_speed[4];
-extern float wheel_actual_speed[4];
+extern float auto_chassis_wheel_speed[4];
+extern float auto_wheel_actual_speed[4];
 extern float chassis_dist;
 extern float chassis_yaw;
+
+uint8_t Auto_GetMode(void);
+
 
 void Chassis_Init(void);
 void Chassis_InverseKinematics(float vx, float vy, float wz);

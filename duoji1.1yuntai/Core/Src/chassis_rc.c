@@ -12,11 +12,12 @@
 #define REMOTE_TIMEOUT_MS   600u
 #define CHASSIS_PERIOD_MS   10u
 
-#define SPEED_SCALE         0.005f
+#define VY_SCALE            0.005f
+#define VX_SCALE            0.0075f
 #define YAW_SCALE           0.020f
 #define SPEED_LIMIT         0.700f
 #define YAW_LIMIT           2.000f
-#define RAMP_V  0.02f
+#define RAMP_V  0.06f
 #define RAMP_W  0.05f
 
 static float s_vx = 0.0f;
@@ -109,8 +110,8 @@ void chassis_rc_update(uint32_t now)
     return;
   }
 
-  vx = VX_SIGN*(float)global_velocity_x * SPEED_SCALE;
-  vy = VY_SIGN*(float)global_velocity_y * SPEED_SCALE;
+  vx = VX_SIGN*(float)global_velocity_x * VX_SCALE;
+  vy = VY_SIGN*(float)global_velocity_y * VY_SCALE;
   wz = WZ_SIGN*(float)global_angular_velocity * YAW_SCALE;
 
   vx = limit_float(vx, SPEED_LIMIT);

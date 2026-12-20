@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include "auto_task.h"
 #include "chassis_rc.h"
+#include <string.h>
 
 static uint32_t t_grip = 0;
 static uint16_t grip_last = 0;
@@ -175,38 +176,33 @@ void arm_read_all(void)
   }
 }
 
-static uint8_t parse_prad(const char *s, uint16_t *pos)
+static uint8_t parse_prad(uint8_t id, const char *s, uint16_t *pos)
 {
+  char pfx[8];
   const char *p = s;
-  uint32_t v = 0;
-  uint8_t n = 0;
+  uint32_t v;
+  uint8_t n;
 
-  while (*p != '\0' && *p != 'P')
+  snprintf(pfx, sizeof pfx, "#%03uP", (unsigned) id);
+
+  while ((p = strstr(p, pfx)) != NULL)
   {
-    p++;
+    p += 5;
+    v = 0;
+    n = 0;
+    while (*p >= '0' && *p <= '9' && n < 4u)
+    {
+      v = v * 10u + (uint32_t)(*p - '0');
+      p++;
+      n++;
+    }
+    if (n >= 3u)
+    {
+      *pos = (uint16_t) v;
+      return 1;
+    }
   }
-
-  if (*p != 'P')
-  {
-    return 0;
-  }
-
-  p++;
-
-  while (*p >= '0' && *p <= '9' && n < 4u)
-  {
-    v = v * 10u + (uint32_t)(*p - '0');
-    p++;
-    n++;
-  }
-
-  if (n < 3u)
-  {
-    return 0;
-  }
-
-  *pos = (uint16_t) v;
-  return 1;
+  return 0;
 }
 
 uint8_t servo_read_position(uint8_t id, uint16_t *pos)
@@ -221,7 +217,7 @@ uint8_t servo_read_position(uint8_t id, uint16_t *pos)
   snprintf(cmd, sizeof cmd, "#%03uPRAD!", (unsigned) id);
   servo_ask(cmd, rsp, sizeof rsp, 30);
 
-  return parse_prad(rsp, pos);
+  return parse_prad(id, rsp, pos);
 }
 
 void arm_start_home(void)
@@ -442,13 +438,14 @@ void arm_update(uint32_t now)
       }
     }
   }
-  if (!global_homing && (now - t_grip) >= 500u)
+/*  if (!global_homing && (now - t_grip) >= 500u
+    && (global_servo_speed[3] < 0))
   {
     uint16_t p = 0;
 
     t_grip = now;
 
-    if (servo_read_position(global_joint[3].id, &p))
+    if (servo_read_position(global_joint[3].id, &p)&& p >=global_joint[3].pwmmin  && p <= global_joint[3].pwmmax)
     {
       int32_t d = (int32_t) p - (int32_t) grip_last;
       if (d < 0)
@@ -476,11 +473,11 @@ void arm_update(uint32_t now)
       if (grip_same >= 2u)
       {
         grip_blocked = 1;
-        global_position[3] = p;
+        global_position[3] = joystick_clamp(3, (int32_t) p);
         global_step_remainder[3] = 0;
       }
     }
-  }
+  }*/
 
   if ((now - t_sync) >= SERVO_SYNC_MS)
   {
@@ -492,7 +489,7 @@ void arm_home(void)
   {
   uint8_t i;
 
-  arm_read_all();
+  //arm_read_all();
 
   for (i = 0; i < JOYSTICK_NUM; i++)
   {
@@ -501,5 +498,6 @@ void arm_home(void)
   arm_sync(2500);
   HAL_Delay(2550);
 
-    arm_read_all();
+    //arm_read_all();
   }
+

@@ -1,5 +1,5 @@
 #include "vision.h"
-#include "usart.h"
+#include "main.h"
 
 
 static uint8_t rx_byte;
@@ -55,7 +55,7 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
                 case 6:
                 if (rx_byte == VISION_TAIL_2) {
                     if (temp_digit>=1 && temp_digit<4) {vision_route=temp_digit;}
-                    if (temp_light>=0 && temp_light<3) {vision_color=temp_light;}
+                    if (temp_light>=0 && temp_light<4) {vision_color=temp_light;}
                 }
                 rx_byte_state = 0;
                 break;
@@ -64,10 +64,14 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
         }
         HAL_UART_Receive_IT(&huart4, &rx_byte, 1);
     }
+}
 
-
-
-
+void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart) {
+    if (huart->Instance == UART4) {
+        __HAL_UART_CLEAR_OREFLAG(huart);
+        rx_byte_state = 0;
+        HAL_UART_Receive_IT(&huart4, &rx_byte, 1);
+    }
 }
 
 

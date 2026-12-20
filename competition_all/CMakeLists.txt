@@ -60,6 +60,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
         Core/Src/servo.c
         Core/Src/arm.c
         Core/Src/chassis_rc.c
+        Core/Src/remote.pid.c
 )
 
 # Add include paths

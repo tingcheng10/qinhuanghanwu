@@ -1,12 +1,16 @@
 #ifndef LINE_H
 #define LINE_H
-#define LINE_ALL_WHITE  0x00
 
 #include "main.h"
 
-uint8_t Line_Read(void);
-#define LINE_BLACK_LEVEL   1
-int8_t Line_GetError(uint8_t v);
-int8_t Line_GetErrorRight(uint8_t v);
-int8_t Line_GetErrorLeft(uint8_t v);
+void Line_Read(uint8_t  s[5]);
+#define LINE_BLACK   1
+#define LINE_WHITE  0
+int8_t Line_GetError(const uint8_t s[5]);
+int8_t Line_GetErrorRight(const uint8_t s[5]);
+int8_t Line_GetErrorLeft(const uint8_t s[5]);
+void Line_Reset(void);
+uint8_t Line_CountBlack(const uint8_t s[5]);
+uint8_t Line_IsBothSides(const uint8_t s[5]);
+uint8_t Line_IsCross(const uint8_t s[5]);
 #endif
