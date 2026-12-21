@@ -25,6 +25,9 @@ static uint16_t global_middle[JOYSTICK_NUM];
 static int8_t   global_joysticks[JOYSTICK_NUM];
 
 static uint32_t last_now=0;
+static uint8_t  key_state[KEY_NUM];
+static uint8_t  key_prev[KEY_NUM];
+static uint32_t key_change_ms[KEY_NUM];
 
 static const key_t global_konstant_key[KEY_NUM] =
 {
@@ -39,10 +42,6 @@ static const key_t global_konstant_key[KEY_NUM] =
   { GPIOA, GPIO_PIN_4  }, /* 8 */
   { GPIOA, GPIO_PIN_5  }, /* 9 */
 };
-
-static uint16_t global_key;
-static uint16_t global_key_raw;
-static uint8_t global_key_hold;
 static uint8_t ctrl_last = 0;
 static uint32_t ctrl_ms  = 0;
 
@@ -103,45 +102,48 @@ static void joystick_calibrate(void)
   }
 }
 
-
-static uint16_t key_scan(void)
+static void key_scan(uint8_t raw[KEY_NUM])
 {
-  uint16_t m = 0;
   uint8_t i;
 
   for (i = 0; i < KEY_NUM; i++)
   {
     if (HAL_GPIO_ReadPin(global_konstant_key[i].port,
-      global_konstant_key[i].pin) == GPIO_PIN_RESET)
+                         global_konstant_key[i].pin) == GPIO_PIN_RESET)
     {
-      m |= (uint16_t)(1u << i);
+      raw[i] = 1u;
+    }
+    else
+    {
+      raw[i] = 0u;
     }
   }
-  return m;
 }
 
-static void key_update(void)
+static void key_update(uint32_t now)
 {
-  uint16_t raw = key_scan();
+  uint8_t raw[KEY_NUM];
+  uint8_t i;
 
-  if (raw == global_key_raw)
+  key_scan(raw);
+
+  for (i = 0; i < KEY_NUM; i++)
   {
-    if (global_key_hold < 3)
+    if (raw[i] != key_prev[i])
     {
-      global_key_hold++;
+      key_change_ms[i] = now;
     }
-  }
-  else
-  {
-    global_key_raw  = raw;
-    global_key_hold = 0;
-  }
 
-  if (global_key_hold >= 3)
-  {
-    global_key = raw;
+    if ((raw[i] != key_state[i]) &&
+        ((now - key_change_ms[i]) >= 40u))
+    {
+      key_state[i] = raw[i];
+    }
+
+    key_prev[i] = raw[i];
   }
 }
+
 
 void remote_init(void)
 {
@@ -162,7 +164,7 @@ void remote_poll(uint32_t now)
   if ((now - last_now) >= 10u)
   {
     last_now = now;
-    key_update();
+    key_update(now);
   }
 
   if ((now - t_send) >= SEND_CYCLE)
@@ -183,7 +185,7 @@ void remote_poll(uint32_t now)
         joystick_span_negative[i],joystick_span_positive[i]);
     }
 
-    if (global_key & (1u << KEY_CTRL))
+    if (key_state[KEY_CTRL])
     {
       ctrl_now = 1;
     }
@@ -203,18 +205,18 @@ void remote_poll(uint32_t now)
     }
     ctrl_last = ctrl_now;
 
-    if (global_key & (1u << VR1))      { cmd = CMD_PARALLEL_UP; }
-    if (global_key & (1u << VR2))      { cmd = CMD_PARALLEL_DOWN; }
-    if (global_key & (1u << KEY_HOME)) { cmd = CMD_MIDST; }
+    if (key_state[VR1])      { cmd = CMD_PARALLEL_UP; }
+    if (key_state[VR2])      { cmd = CMD_PARALLEL_DOWN; }
+    if (key_state[KEY_HOME]) { cmd = CMD_MIDST; }
     if (ctrl_pulse==1){cmd = CMD_CTRL;}
 
-    if (global_key & (1u << KEY_RIGHT1)) { s3 =  S3_V; }
-    if (global_key & (1u << KEY_RIGHT2)) { s3 = -S3_V; }
-    if (global_key & (1u << KEY_A))  { s4 =  S4_V; }
-    if (global_key & (1u << KEY_B))  { s4 = -S4_V; }
+    if (key_state[KEY_RIGHT1]) { s3 =  S3_V; }
+    if (key_state[KEY_RIGHT2]) { s3 = -S3_V; }
+    if (key_state[KEY_A])  { s4 =  S4_V; }
+    if (key_state[KEY_B])  { s4 = -S4_V; }
 
-    if (global_key & (1u << KEY_LEFT1)) { wz = -WZ_W; }
-    if (global_key & (1u << KEY_LEFT2)) { wz =  WZ_W; }
+    if (key_state[KEY_LEFT1]) { wz = -WZ_W; }
+    if (key_state[KEY_LEFT2]) { wz =  WZ_W; }
 
     rc_send(cmd,
             global_joysticks[3], global_joysticks[2], s3, s4,

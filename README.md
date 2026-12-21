@@ -1,77 +1,55 @@
-# 秦皇汉武 —— 悍武帝（舵机云台 + LoRa 遥控）
+# 秦皇汉武 · 悍武帝（萝卜杯电控代码）
 
-萝卜杯参赛项目的嵌入式代码，由两个独立的 STM32 工程组成，两者通过 LoRa 模块无线通信。
+萝卜杯参赛机器人嵌入式代码仓库，包含车端主控与遥控器端两个独立 STM32 工程，通过 LoRa 模块实现无线通信。当前上场分支为 `main`。
 
-| 目录 | 主控 | 作用 |
+## 团队分工
+
+| 成员 | 负责方向 | 核心模块 |
 | --- | --- | --- |
-| `duoji1.1yuntai/` | STM32F103RCT6 | 云台：ZLink 总线舵机控制、机械臂动作、接收遥控指令 |
-| `yaokong/` | STM32F103C8T6 | 遥控器：摇杆/按键采集、LoRa 发送指令 |
+| **公宇昊** | 底盘底层与整个自动阶段（除遥控外全部底盘内容） | 电机驱动、麦克纳姆轮运动学解算、编码器驱动与测速、PID 控制算法、循迹调试、视觉通信与联调 |
+| **张泳威** | 机械臂与遥控系统 | 总线舵机驱动与调试、遥控器端固件、LoRa 无线通信模块、手动底盘遥控控制 |
 
-## 目录说明
+## 工程目录
 
-```
+| 目录 | 主控芯片 | 作用 |
+| --- | --- | --- |
+| `competition_all/` | STM32F103RCT6 | 车端主控（上场版本）：自动循迹与视觉联调、手动底盘遥控、总线舵机机械臂控制 |
+| `yaokong/` | STM32F103C8T6 | 遥控器端：摇杆与按键采集消抖、LoRa 遥控指令发送 |
+
+```text
 qinhuanghanwu/
-├── duoji1.1yuntai/
-│   ├── duoji1.1yuntai.ioc      # CubeMX 工程文件（改外设配置就改它）
-│   ├── Core/Inc, Core/Src      # 应用代码：main / servo / arm / rc
-│   ├── Core/Startup/           # 启动汇编文件
-│   ├── Drivers/                # HAL 库 + CMSIS（勿手改）
-│   ├── CMakeLists.txt          # 构建脚本
-│   └── STM32F103RCTX_FLASH.ld  # 链接脚本
+├── competition_all/
+│   ├── competition.ioc          # CubeMX 工程配置
+│   ├── Core/Inc, Core/Src       # 车端应用代码：motor / encoder / chassic / pid / line / vision / auto_task / rc / chassis_rc / remote.pid / servo / arm
+│   ├── Drivers/                 # HAL 库 + CMSIS
+│   ├── cmake/                   # CubeMX 生成的 CMake 工具链与源文件列表
+│   ├── CMakeLists.txt
+│   ├── CMakePresets.json
+│   └── STM32F103XX_FLASH.ld
 └── yaokong/
-    ├── yaokong.ioc
-    ├── Core/Inc, Core/Src      # main / adc / dma / gpio / usart / lora / remote
-    ├── cmake/                  # CubeMX 生成的 CMake 工具链与源文件列表（必需）
+    ├── yaokong.ioc              # CubeMX 工程配置
+    ├── Core/Inc, Core/Src       # 遥控器代码：main / adc / dma / gpio / usart / lora / remote
+    ├── Drivers/                 # HAL 库 + CMSIS
+    ├── cmake/
     ├── CMakeLists.txt
     ├── CMakePresets.json
-    ├── startup_stm32f103xb.s
     └── STM32F103XX_FLASH.ld
 ```
 
-## 开发环境
+## 编译环境与构建
 
-- **STM32CubeMX**（6.x）—— 只用来改引脚/时钟/外设配置，改完重新生成代码
-- **arm-none-eabi-gcc** 交叉编译器
-- **CMake** ≥ 3.22
-- IDE：CLion（推荐）或 VS Code + CMake Tools
-
-## 编译
-
-用 CLion 直接「打开」对应工程目录即可（会自动读取 CMake 配置）。
-
-命令行方式：
+- 工具链：`arm-none-eabi-gcc` + `CMake`（≥ 3.22）+ `Ninja`（推荐用 CLion 直接打开对应子工程目录）
+- 命令行构建：
 
 ```bash
-# 云台
-cd duoji1.1yuntai && cmake -B build -DCMAKE_BUILD_TYPE=Debug && cmake --build build
+# 车端主控
+cd competition_all && cmake --preset Debug && cmake --build --preset Debug
 
-# 遥控器（工程自带 CMakePresets）
+# 遥控器端
 cd yaokong && cmake --preset Debug && cmake --build --preset Debug
 ```
 
-产物：`build/` 下的 `.elf` / `.hex` / `.bin`。
+## 上场配置速查
 
-## 代码约定
-
-1. **业务逻辑写在独立文件里**（`servo.c`、`lora.c`、`remote.c` …），不要全塞进 `main.c`。
-2. 必须改 `main.c` 时，只写在 `/* USER CODE BEGIN */` 与 `/* USER CODE END */` 之间，否则 CubeMX 重新生成会被覆盖。
-3. 改完 `.ioc` 生成代码后，先本地编译一次再提交。
-
-## 协作流程
-
-```bash
-git pull --rebase            # 开工前先同步
-git checkout -b feat/xxx     # 开分支干活
-git add .
-git commit -m "feat: 说明改了什么"
-git push -u origin feat/xxx  # 推分支
-```
-
-然后在 GitHub 上发起 Pull Request，由组内同学 review 后合并到 `main`。
-**不要直接往 `main` 推送。**
-
-## 注意
-
-- `build/`、`cmake-build-debug/`、`.idea/` 等已加入 `.gitignore`，不要提交。
-- `.ioc` 文件是工程的"源码"，必须提交；`Core/`、`Drivers/`、`cmake/` 也不能漏。
-- 不要提交任何密码、密钥或本地绝对路径相关的配置。
+- 自动阶段场地方向与模式配置位于 `competition_all/Core/Src/auto_task.c`：`AUTO_SIDE`（`1` 蓝方 / `-1` 红方）、`AUTO_DEBUG`（`0` 正式比赛 / `1` 调试模式）。
+- 车端上电默认进入手动模式，按遥控器 `CTRL` 键可在自动与手动模式间切换。
